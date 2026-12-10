@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>When the Mountain Calls — an ASCII roguelike</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #0d0f14; color: #d8d3c3; }
+  body {
+    font-family: "DejaVu Sans Mono", "Liberation Mono", ui-monospace, Menlo, Consolas, monospace;
+    min-height: 100vh;
+  }
+  header {
+    padding: 10px 18px 8px;
+    border-bottom: 2px solid #3a3f4a;
+    display: flex; justify-content: space-between; align-items: baseline;
+  }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: 2px; color: #f2c14e; }
+  header h1 .sub { color: #8fa3bf; font-size: 13px; letter-spacing: 1px; }
+  #seedline { font-size: 13px; color: #9aa3b2; }
+  main { display: flex; gap: 16px; padding: 12px 18px; align-items: flex-start; }
+  #map-wrap { flex: 0 0 auto; position: relative; }
+  #map {
+    margin: 0;
+    font-size: 21px;
+    line-height: 1.18;
+    letter-spacing: 1px;
+    background: #10131a;
+    border: 1px solid #3a3f4a;
+    padding: 8px 10px;
+    cursor: crosshair;
+    user-select: none;
+    white-space: pre;
+  }
+  #map span { display: inline-block; width: 1ch; text-align: center; }
+  .rock { color: #5b6472; }
+  .floor { color: #b9b39e; }
+  .snow { color: #dfe8f2; }
+  .pine { color: #4e8f5a; }
+  .chasm { color: #1c2733; background: #05070a; }
+  .water { color: #5fb4d9; }
+  .ice { color: #9fd8ef; background: #16222e; }
+  .ridge { color: #e0a458; }
+  .fallen { color: #8a7a5c; }
+  .collapsed { color: #6e4a3a; }
+  .exit { color: #f2c14e; font-weight: bold; }
+  .hut { color: #c98f4e; }
+  .shrine { color: #f2c14e; font-weight: bold; }
+  .brazier { color: #8a6a3a; }
+  .brazier-lit { color: #ff9a3c; font-weight: bold; }
+  .player { color: #ffd75e; background: #3a2f10; font-weight: bold; }
+  .enemy { color: #e06666; font-weight: bold; }
+  .beast { color: #ff4d4d; background: #2a0d0d; font-weight: bold; }
+  .item { color: #7fd4a8; font-weight: bold; }
+  .relic { color: #ffd75e; background: #3a2f10; font-weight: bold; }
+  .hidden { color: #10131a; }
+  #panel {
+    flex: 1 1 auto;
+    min-width: 340px;
+    max-width: 430px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    background: #12151d;
+    border: 1px solid #3a3f4a;
+    padding: 10px 12px;
+  }
+  .prow { display: flex; gap: 8px; padding: 2px 0; border-bottom: 1px solid #232833; }
+  .plabel { flex: 0 0 82px; color: #8fa3bf; font-weight: bold; }
+  .questline span:last-child, .clueline span:last-child { color: #e8d9a0; }
+  .clueline span:last-child { color: #a8d8a0; }
+  .hpbar { color: #e06666; }
+  .stbar { color: #7fb4d9; }
+  .changed-tag { color: #ff9a3c; font-weight: bold; }
+  .changed-notice {
+    margin: 8px 0; padding: 6px 8px;
+    border: 1px solid #ff9a3c; color: #ffb066; background: #241a10;
+  }
+  .log { margin-top: 10px; border-top: 1px solid #3a3f4a; padding-top: 6px; }
+  .logline { color: #9aa3b2; }
+  .logline:first-child { color: #d8d3c3; }
+  footer {
+    padding: 8px 18px 12px;
+    font-size: 12.5px;
+    color: #8a93a5;
+    border-top: 1px solid #232833;
+  }
+  footer .keys { color: #b9b39e; }
+  .overlay {
+    position: absolute;
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 640px; max-width: 92%;
+    background: rgba(13, 15, 20, 0.96);
+    border: 2px solid #f2c14e;
+    padding: 18px 22px;
+    z-index: 10;
+  }
+  .overlay h2 { margin: 0 0 8px; color: #f2c14e; letter-spacing: 2px; font-size: 20px; }
+  .overlay p { margin: 8px 0; line-height: 1.5; }
+  .intro-sub { color: #8fa3bf; }
+  .intro-clue { color: #a8d8a0; }
+  .intro-keys { color: #b9b39e; font-size: 13px; }
+  .intro-go { color: #f2c14e; font-weight: bold; }
+  .enc-stats { color: #e8a0a0; }
+  .enc-prompt { color: #f2c14e; }
+  .enc-opt {
+    padding: 7px 9px; margin: 6px 0;
+    border: 1px solid #3a3f4a; background: #171b24;
+    cursor: pointer; line-height: 1.45;
+  }
+  .enc-opt:hover { border-color: #f2c14e; }
+  .enc-opt.disabled { opacity: 0.55; cursor: default; }
+  .enc-key { color: #f2c14e; font-weight: bold; }
+  .enc-hint { font-size: 12.5px; color: #8a93a5; }
+  .end-line { font-size: 15px; color: #e8d9a0; }
+  .end-stats { color: #b9b39e; }
+  .end-retry { color: #f2c14e; }
+  .credits { font-size: 12.5px; color: #8a93a5; border-top: 1px solid #3a3f4a; padding-top: 8px; }
+  .hidden-box { display: none !important; }
+  #stage { position: relative; }
+</style>
+</head>
+<body>
+<header>
+  <h1>WHEN THE MOUNTAIN CALLS <span class="sub">— an ASCII roguelike on Kestrel&rsquo;s Spine</span></h1>
+  <span id="seedline"></span>
+</header>
+<main>
+  <div id="stage">
+    <div id="map-wrap"><pre id="map"></pre></div>
+    <div id="intro" class="overlay hidden-box"></div>
+    <div id="encounter" class="overlay hidden-box"></div>
+    <div id="end" class="overlay hidden-box"></div>
+  </div>
+  <aside id="panel"></aside>
+</main>
+<footer>
+  <span class="keys">Move: arrows / WASD / HJKL &nbsp;·&nbsp; Bump a creature to face it &nbsp;·&nbsp; E: eat rations &nbsp;·&nbsp; . : wait &nbsp;·&nbsp; Click a tile to step toward it &nbsp;·&nbsp; R: new seed</span>
+  <br>When the Mountain Calls — an original ASCII roguelike. All names, art and code are original; no assets borrowed. Built by Kijang for make.fun.
+</footer>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
