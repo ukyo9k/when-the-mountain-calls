@@ -27,6 +27,7 @@ function fail(message: string): never {
   throw new Error('main.ts: ' + message);
 }
 
+// Entries are copied in sorted order so the output is identical on every run.
 // Copy a directory tree in a fixed order, refusing anything that is not a
 // plain file or directory (the gate requires plain files only).
 function copyTree(source: string, target: string): void {
